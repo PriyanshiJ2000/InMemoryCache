@@ -37,8 +37,13 @@ func main() {
 	fmt.Println("----------------------------------------")
 	demoLFUEviction()
 
-	// Demo 5: Concurrent Access
-	fmt.Println("\n🚀 Demo 5: Concurrent Access (Sharding)")
+	// Demo 5: FIFO Eviction
+	fmt.Println("\n📋 Demo 5: FIFO Eviction")
+	fmt.Println("----------------------------------------")
+	demoFIFOEviction()
+
+	// Demo 6: Concurrent Access
+	fmt.Println("\n🚀 Demo 6: Concurrent Access (Sharding)")
 	fmt.Println("----------------------------------------")
 	demoConcurrentAccess()
 
@@ -214,6 +219,45 @@ func demoLFUEviction() {
 		_, err := cache.Get(ctx, k)
 		if err != nil {
 			fmt.Printf("🗑️  '%s' was evicted (LFU)\n", k)
+		} else {
+			fmt.Printf("✅ '%s' still exists\n", k)
+		}
+	}
+}
+
+func demoFIFOEviction() {
+	config := &domain.CacheConfig{
+		ShardCount:     1,
+		MaxEntries:     3,
+		MaxSize:        100,
+		DefaultTTL:     5 * time.Minute,
+		EvictionPolicy: domain.EvictionPolicyFIFO,
+	}
+	cache := createCache(config)
+	ctx := context.Background()
+
+	// Add 3 entries in order
+	cache.Set(ctx, "first", "value1")
+	cache.Set(ctx, "second", "value2")
+	cache.Set(ctx, "third", "value3")
+	fmt.Println("✅ Added in order: first, second, third")
+
+	// Access 'first' many times (should NOT affect FIFO order)
+	for i := 0; i < 10; i++ {
+		cache.Get(ctx, "first")
+	}
+	fmt.Println("👆 Accessed 'first' 10 times (should NOT matter for FIFO)")
+
+	// Add new entry - should evict 'first' (first in)
+	cache.Set(ctx, "fourth", "value4")
+	fmt.Println("✅ Added 'fourth' (should trigger eviction)")
+
+	// Check which key was evicted
+	keys := []string{"first", "second", "third", "fourth"}
+	for _, k := range keys {
+		_, err := cache.Get(ctx, k)
+		if err != nil {
+			fmt.Printf("🗑️  '%s' was evicted (FIFO - first in)\n", k)
 		} else {
 			fmt.Printf("✅ '%s' still exists\n", k)
 		}
