@@ -1,7 +1,6 @@
 package domain
 
 import (
-	"errors"
 	"time"
 )
 
@@ -24,19 +23,48 @@ const (
 	EvictionPolicyTTL  EvictionPolicy = "ttl"
 )
 
+// Validate checks if the configuration is valid
+// It also sets sensible defaults for unset values
 func (c *CacheConfig) Validate() error {
+	if c.MaxSize <= 0 && c.MaxEntries <= 0 {
+		return ErrInvalidConfig
+	}
+
+	// Set sensible defaults
 	if c.ShardCount <= 0 {
-		c.ShardCount = 16
+		return ErrInvalidConfig
 	}
-	if c.MaxSize <= 0 {
-		return errors.New("max size must be greater than 0")
+	if c.MaxEntries <= 0 {
+		c.MaxEntries = c.MaxSize
 	}
+	if c.DefaultTTL <= 0 {
+		c.DefaultTTL = 5 * time.Minute
+	}
+	if c.CleanupInterval <= 0 {
+		c.CleanupInterval = 1 * time.Minute
+	}
+	if c.EvictionPolicy == "" {
+		c.EvictionPolicy = EvictionPolicyLRU
+	}
+
 	return nil
 }
 
+// IsValidEvictionPolicy checks if the eviction policy is valid
+func (p EvictionPolicy) IsValid() bool {
+	switch p {
+	case EvictionPolicyLRU, EvictionPolicyLFU, EvictionPolicyFIFO, EvictionPolicyTTL:
+		return true
+	default:
+		return false
+	}
+}
+
+// DefaultConfig returns a configuration with sensible defaults
 func DefaultConfig() *CacheConfig {
 	return &CacheConfig{
 		ShardCount:      16,
+		MaxEntries:      10000,
 		MaxSize:         10000,
 		DefaultTTL:      5 * time.Minute,
 		CleanupInterval: 1 * time.Minute,
